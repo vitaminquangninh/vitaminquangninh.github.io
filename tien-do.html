@@ -21,6 +21,16 @@ var APP="https://script.google.com/macros/s/AKfycbz8RRSeaXyLd5-L3sNZhkektCMdzMPt
 document.getElementById("mo").href=APP;
 var f=document.getElementById("app");
 f.onload=function(){document.getElementById("cho").style.display="none";};
-f.src=APP;
+var fb=/[?&]fb=([a-z0-9]{20})(?:&|$)/.exec(location.search);
+if(fb){document.title="Xem video demo · Vitamin Quảng Ninh";f.title=document.title;}
+f.src=APP+(fb?"?fb="+fb[1]:"");
+/* Giữ hộ phiên đăng nhập: iPhone hay xoá bộ nhớ của khung app Google, nên app gửi phiên lên đây cất. Chỉ nhận/trả cho đúng khung app Google nằm trong trang này. */
+var NGUON=/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+window.addEventListener("message",function(e){
+  if(!NGUON.test(e.origin)||!e.source||e.data==null||typeof e.data!=="object")return;
+  try{if(e.source.top!==window)return;}catch(x){return;}
+  if(typeof e.data.vtmTok==="string"){try{if(e.data.vtmTok)localStorage.setItem("vtm_tok",e.data.vtmTok);else localStorage.removeItem("vtm_tok");}catch(x){}}
+  else if(e.data.vtmXin){var t="";try{t=localStorage.getItem("vtm_tok")||"";}catch(x){}e.source.postMessage({vtmTok:t},e.origin);}
+});
 </script>
 </body></html>
