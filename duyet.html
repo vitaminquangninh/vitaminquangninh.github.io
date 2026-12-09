@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Video demo · Vitamin Quảng Ninh</title>
+<meta name="description" content="Xem video demo, góp ý và duyệt ngay trên điện thoại.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fffaf3">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vitamin Quảng Ninh">
+<meta property="og:title" content="Video demo của anh/chị đã sẵn sàng">
+<meta property="og:description" content="Xem video demo, góp ý và duyệt ngay trên điện thoại.">
+<meta property="og:image" content="https://vitaminquangninh.github.io/og-duyet.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;background:#fffaf3;overflow:hidden}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#fffaf3}
+#cho{position:fixed;inset:0;display:grid;place-items:center;font-family:system-ui,-apple-system,sans-serif;color:#5d6b64;text-align:center;padding:24px}
+#cho b{display:block;font-size:26px;font-weight:800;color:#ff7a1a;letter-spacing:-.02em}
+#cho b i{font-weight:600;color:#14201b;font-size:15px;display:block;letter-spacing:0;margin-top:2px}
+#cho .sp{width:26px;height:26px;margin:18px auto 10px;border:3px solid #efe4d5;border-top-color:#ff7a1a;border-radius:50%;animation:s .8s linear infinite}
+#cho a{color:#e85f00;font-weight:700}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head><body>
+<div id="cho"><div><b>vitamin<i>Quảng Ninh</i></b><div class="sp"></div><p id="tb">Đang mở video demo…</p><small><a id="mo" href="#">Mở trực tiếp nếu chờ lâu</a></small></div></div>
+<iframe id="app" title="Video demo · Vitamin Quảng Ninh" allow="autoplay; fullscreen; encrypted-media"></iframe>
+<script>
+var APP="https://script.google.com/macros/s/AKfycbz8RRSeaXyLd5-L3sNZhkektCMdzMPtYSDCMVkvrX1zEq7HqkRkI7PhIpeslQ8ICKJ6/exec";
+var fb=/[?&]fb=([a-z0-9]{20})(?:&|$)/.exec(location.search), f=document.getElementById("app");
+if(!fb){document.getElementById("tb").textContent="Link chưa đúng. Anh/chị nhắn lại cho bên em để nhận link mới nhé.";document.querySelector(".sp").style.display="none";document.getElementById("mo").style.display="none";f.remove();}
+else{var u=APP+"?fb="+fb[1];document.getElementById("mo").href=u;f.onload=function(){document.getElementById("cho").style.display="none";};f.src=u;}
+</script>
+</body></html>
