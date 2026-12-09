@@ -569,60 +569,78 @@ function saveBar(){try{var b=document.getElementById("savebar");if(!b)return;var
 window.addEventListener("beforeunload",function(e){if(hang.length||opHang.length){e.preventDefault();e.returnValue="";}});
 function resolveMe(){ if(!CHE_DO_THU){ me=null; if(!MEREF||canDoiMk)return; if(MEREF.k==="chan"){var cm=chan(MEREF.id);if(cm)me={id:cm.id,ten:cm.ten,vaitro:"kenh",chanId:cm.id};}else{var pm=byId(DB.people,MEREF.id);if(pm)me=pm;} return; }
   if(me){var mp=byId(DB.people,me.id); if(mp){me=mp;return;} if(me.vaitro==="kenh")return;} if(!me&&savedMe){var p=byId(DB.people,savedMe); if(p){me=p;} else {var c0=chan(savedMe); if(c0)me={id:c0.id,ten:c0.ten,vaitro:"kenh",chanId:c0.id};}} }
-function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&&!daChao){daChao=true;notifBaseline=null;askNotif();} render(); checkNotify(); setupPush(); pushBar(); }
+function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&&!daChao){daChao=true;notifBaseline=null;dayDaVao();} render(); checkNotify(); setupPush(); pushBar(); }
 function pull(){ if(!CHE_DO_THU&&(!TOKEN||canDoiMk))return; if(opHang.length||dangOp)return; if(pinState)return; if(document.getElementById("ov"))return; if(hang.length||dangGhi)return; if(document.hidden)return; apiGet().then(function(s){if(s)applyState(s);}).catch(function(){}); }
 /* ---------- Thông báo ---------- */
 var notifBaseline=null;
-function askNotif(){ try{ if(!("Notification" in window)) return; if(Notification.permission==="granted"){ setupPush(); } else if(Notification.permission==="default"){ Notification.requestPermission().then(function(p){ if(p==="granted") setupPush(); }).catch(function(){}); } }catch(e){} }
-/* Thông báo đẩy qua Firebase (báo cả khi app đóng hẳn) */
-var FB_CFG=null; /* Thông báo khi app đóng hẳn (Firebase): bản này chưa gắn. */
-var VAPID="";
-var fbReg=null, fbMsg=null, fbInit=false;
-function initFirebase(){ if(fbInit)return; if(typeof firebase==="undefined")return; try{ firebase.initializeApp(FB_CFG); fbMsg=firebase.messaging(); fbInit=true; }catch(e){} }
-var APP_VER="QN-10";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
-var pushOk=false, pushErr="";
-/* Thanh trạng thái thông báo: cho người dùng thấy rõ đã bật chưa, vướng gì */
+var APP_VER="QN-11";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
+/* ---------- QN-11: THÔNG BÁO ĐẨY (báo cả khi app đóng hẳn) ----------
+   sw.js trên github.io nhận tín hiệu từ máy chủ (không kèm nội dung), tự hỏi máy chủ nội dung rồi hiện thông báo.
+   Chỉ hỏi quyền khi người dùng bấm nút (iPhone bắt buộc như vậy). iPhone: phải mở app từ icon ngoài màn hình chính. */
+var DAY={reg:null,sub:null,dang:false,loi:""},pushOk=false,pushErr="";   /* pushOk, pushErr: còn dùng ở bản dùng thử */
+var laIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+var laApp=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+function dayHoTro(){return CHE_DO_API&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
+function askNotif(){}   /* bản cũ tự hỏi quyền khi mở app: bỏ, chỉ hỏi khi bấm nút */
+function setupPush(){}
+function b64ToU8(s){var p="=".repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/")),o=new Uint8Array(b.length);for(var i=0;i<b.length;i++)o[i]=b.charCodeAt(i);return o;}
 function pushBar(){ try{
   var b=document.getElementById("pushbar"); if(!b) return;
-  var msg=document.getElementById("pushMsg"), btn=document.getElementById("pushBtn");
-  if(!me || pushOk || !FB_CFG){ b.hidden=true; return; }
-  var t="", showBtn=false, lbl="Bật thông báo";
-  if(!("Notification" in window)){
-    t=/iPhone|iPad|iPod/.test(navigator.userAgent) ? "iPhone chưa nhận được thông báo: phải mở app từ icon ngoài màn hình chính (Safari → Chia sẻ → Thêm vào MH chính), không mở trong Safari." : "Trình duyệt này không hỗ trợ thông báo. Hãy mở bằng Chrome.";
-  } else if(Notification.permission==="denied"){
-    t="Thông báo đang bị chặn. Vào Cài đặt điện thoại → Thông báo → Tiến độ job → bật lên, rồi mở lại app.";
-  } else if(Notification.permission==="default"){
-    t="Bật thông báo để máy báo ngay khi có việc mới."; showBtn=true;
-  } else if(pushErr){
-    t="Chưa bật được thông báo. "+pushErr; showBtn=true; lbl="Thử lại";
-  } else { b.hidden=true; return; }
-  msg.textContent=t+" (bản "+APP_VER+")"; btn.hidden=!showBtn; btn.textContent=lbl; b.hidden=false;
+  var an=false;try{an=localStorage.getItem("vtm_day_an")==="1";}catch(e){}
+  if(!me||CHE_DO_THU||!CHE_DO_API||DAY.sub||an){b.hidden=true;return;}
+  var t="",nut="";
+  if(laIOS&&!laApp)t="📲 Muốn iPhone báo khi có việc mới: bấm nút Chia sẻ → <b>Thêm vào MH chính</b>, rồi mở app từ icon đó.";
+  else if(!dayHoTro()){b.hidden=true;return;}
+  else if(Notification.permission==="denied")t="🔕 Thông báo đang bị chặn. Vào Cài đặt → Thông báo, cho phép app này rồi mở lại.";
+  else{t=DAY.loi?"Chưa bật được thông báo: "+esc(DAY.loi):"🔔 Bật thông báo để máy báo ngay khi có việc mới hoặc việc trễ.";nut=DAY.dang?"Đang bật…":(DAY.loi?"Thử lại":"Bật");}
+  document.getElementById("pushMsg").innerHTML=t+' <a href="#" onclick="anPushBar();return false" style="color:var(--fg2);font-size:12px;white-space:nowrap">Để sau</a>';
+  var bt=document.getElementById("pushBtn");bt.hidden=!nut;bt.textContent=nut;bt.disabled=DAY.dang;bt.onclick=batDay;
+  b.hidden=false;
 }catch(e){} }
-function enablePush(){ try{
-  if(!("Notification" in window)){ pushBar(); return; }
-  if(Notification.permission==="granted"){ pushErr=""; setupPush(); return; }
-  Notification.requestPermission().then(function(){ setupPush(); }).catch(function(){ pushBar(); });
-}catch(e){ pushBar(); } }
-function setupPush(){ try{
-  if(!FB_CFG){ pushOk=true; pushBar(); return; }   /* chưa gắn Firebase: chỉ báo trong app khi đang mở */
-  if(!me || !("Notification" in window) || Notification.permission!=="granted"){ pushBar(); return; }
-  if(typeof firebase==="undefined"){ pushErr="Không tải được bộ gửi thông báo (mạng yếu hoặc bị chặn)."; pushBar(); return; }
-  if(!fbReg){ pushBar(); return; }   // service worker chưa sẵn sàng, sẽ gọi lại khi đăng ký xong
-  initFirebase(); if(!fbMsg){ pushErr="Máy này không khởi tạo được bộ gửi thông báo."; pushBar(); return; }
-  fbMsg.getToken({vapidKey:VAPID, serviceWorkerRegistration:fbReg}).then(function(tok){
-    if(tok){ registerToken(tok); pushOk=true; pushErr=""; } else { pushErr="Không lấy được mã thiết bị."; }
-    pushBar();
-  }).catch(function(e){ pushErr="Lỗi: "+((e&&e.message)||e); pushBar(); });
-}catch(e){ pushErr="Lỗi: "+((e&&e.message)||e); pushBar(); } }
-function registerToken(tok){
-  if(!tok) return;
-  if(!DB.tokens) DB.tokens={};
-  var uid=(me.vaitro==="kenh")?me.chanId:me.id;
-  var ex=DB.tokens[tok];
-  if(ex && ex.kind===me.vaitro && ex.uid===uid){ ex.ts=Date.now(); return; }
-  var rec={kind:me.vaitro, uid:uid, name:loginDisplay(me).name, ts:Date.now()};
-  commit(function(){ if(!DB.tokens) DB.tokens={}; DB.tokens[tok]=rec; });
+function anPushBar(){try{localStorage.setItem("vtm_day_an","1");}catch(e){}pushBar();}
+function enablePush(){batDay();}
+function dayKhoiDong(){
+  if(!dayHoTro())return;
+  navigator.serviceWorker.register("sw.js").then(function(reg){DAY.reg=reg;return reg.pushManager.getSubscription();})
+  .then(function(sub){DAY.sub=sub||null;if(sub&&TOKEN)goi("dangKyDay",TOKEN,sub.toJSON());pushBar();})   /* cập nhật máy này thuộc ai (đổi người đăng nhập) */
+  .catch(function(){});
 }
+function batDay(){
+  if(!dayHoTro()||DAY.dang)return;
+  DAY.dang=true;DAY.loi="";pushBar();
+  function loi(m){DAY.dang=false;DAY.loi=m;pushBar();if(document.getElementById("ov"))daySheet();}
+  Notification.requestPermission().then(function(p){
+    if(p!=="granted"){loi(p==="denied"?"bạn đã chặn thông báo.":"chưa cho phép.");return null;}
+    return Promise.all([DAY.reg?Promise.resolve(DAY.reg):navigator.serviceWorker.register("sw.js"),goi("vapidKey")]);
+  }).then(function(x){
+    if(!x)return null;DAY.reg=x[0];
+    return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(x[1].key)});});
+  }).then(function(sub){
+    if(!sub)return null;DAY.sub=sub;return goi("dangKyDay",TOKEN,sub.toJSON());
+  }).then(function(r){
+    if(r===null)return;
+    if(!r||!r.ok){DAY.sub=null;loi((r&&r.err)||"máy chủ chưa nhận.");return;}
+    DAY.dang=false;pushBar();goi("thuDay",TOKEN,DAY.sub.endpoint);
+    if(document.getElementById("ov"))daySheet();
+  }).catch(function(e){loi((e&&e.message)||"lỗi không rõ");});
+}
+function tatDay(){
+  var s=DAY.sub;if(!s)return Promise.resolve();
+  DAY.sub=null;var ep=s.endpoint;
+  return Promise.all([TOKEN?goi("huyDay",TOKEN,ep).catch(function(){}):null,s.unsubscribe().catch(function(){})]).then(function(){pushBar();});
+}
+function daySheet(){
+  var h='<h3>Thông báo trên máy này</h3>';
+  if(!CHE_DO_API)h+='<div class="hint">Mở app bằng link vitaminquangninh.github.io/tien-do.html để bật thông báo.</div>';
+  else if(laIOS&&!laApp)h+='<div class="hint">iPhone chỉ nhận thông báo khi mở app từ icon ngoài màn hình chính.<br>1. Trong Safari bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên).<br>2. Chọn <b>Thêm vào MH chính</b>.<br>3. Mở app từ icon mới, vào lại mục này bấm <b>Bật</b>.<br><br>Nếu đã thêm icon từ trước hôm nay thì xoá icon cũ, thêm lại.</div>';
+  else if(!dayHoTro())h+='<div class="hint">Trình duyệt này không nhận được thông báo đẩy. Dùng Chrome (Android, máy tính) hoặc Safari trên iPhone (iOS 16.4 trở lên).</div>';
+  else if(Notification.permission==="denied")h+='<div class="hint">Thông báo đang bị chặn cho app này. Vào Cài đặt của điện thoại/trình duyệt → Thông báo → cho phép, rồi mở lại app.</div>';
+  else if(DAY.sub)h+='<div class="hint" style="color:#15803D">✓ Đang bật. Máy sẽ báo khi có việc mới của bạn, việc trễ hạn'+(laQL()?', và 8 giờ sáng nhắc gửi tóm tắt nhóm Zalo':'')+'. Máy chủ kiểm tra 5 phút một lần.</div><button class="btn" onclick="goi(\'thuDay\',TOKEN,DAY.sub.endpoint);this.textContent=\'Đã gửi, chờ vài giây…\'">Gửi thử 1 thông báo</button><button class="btn ghost" style="margin-top:8px" onclick="tatDay().then(daySheet)">Tắt thông báo trên máy này</button>';
+  else h+='<div class="hint">Bật để điện thoại báo ngay khi có việc mới hoặc việc trễ, kể cả khi app đang tắt.'+(DAY.loi?'<br><b style="color:var(--do)">Lần trước lỗi: '+esc(DAY.loi)+'</b>':'')+'</div><button class="btn" onclick="batDay()"'+(DAY.dang?' disabled':'')+'>'+(DAY.dang?'Đang bật…':'🔔 Bật thông báo')+'</button>';
+  h+='<button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Đóng</button>';
+  openSheet(h);
+}
+function dayDaVao(){if(DAY.sub&&TOKEN)goi("dangKyDay",TOKEN,DAY.sub.toJSON());pushBar();}
 function userTaskKeys(){
   if(!me) return [];
   var keys=[];
@@ -642,7 +660,7 @@ function userTaskKeys(){
 }
 function checkNotify(){
   try{
-    if(!me || !("Notification" in window) || Notification.permission!=="granted"){ notifBaseline=userTaskKeys(); return; }
+    if(!me || DAY.sub || !("Notification" in window) || Notification.permission!=="granted"){ notifBaseline=userTaskKeys(); return; }   /* đã bật thông báo đẩy: máy chủ báo, không báo trùng */
     var keys=userTaskKeys();
     if(notifBaseline===null){ notifBaseline=keys; return; }
     var old={}; notifBaseline.forEach(function(k){old[k]=1;});
@@ -953,7 +971,8 @@ function nutTaiKhoan(){
   var ten=me?loginDisplay(me).name:"";
   openSheet('<h3>'+esc(ten)+'</h3><div class="meta">'+(laKol()?'KOL · đăng nhập bằng tên kênh + mã':'Tên đăng nhập: <b>'+esc(MEREF?MEREF.nick:"")+'</b>')+'</div><div style="margin-top:14px"><button class="btn" onclick="openSheet(doiMkHtml(false))">'+(laKol()?'Đổi mã kênh':'Đổi mật khẩu')+'</button><button class="btn ghost" style="margin-top:8px" onclick="dangXuat()">Đăng xuất</button><button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Đóng</button></div>');
 }
-function dangXuat(){if((hang.length||opHang.length)&&!confirm("Còn thay đổi chưa lưu xong. Vẫn đăng xuất?"))return;DSKENH=null;dnKenh=null;DSNGUOI=null;dnNguoi=null;dnGoTay=false;hetPhien();}
+function dangXuat(){if((hang.length||opHang.length)&&!confirm("Còn thay đổi chưa lưu xong. Vẫn đăng xuất?"))return;if(DAY.sub){tatDay().then(function(){dangXuat2();});return;}dangXuat2();}
+function dangXuat2(){DSKENH=null;dnKenh=null;DSNGUOI=null;dnNguoi=null;dnGoTay=false;hetPhien();}
 
 /* ---------- Khách xem video demo & góp ý ---------- */
 function linkKhach(ma){return TOP_ORIGIN+"/duyet.html?fb="+ma;}   /* QN-5: trang riêng cho khách (link cũ tien-do.html?fb= vẫn mở được) */
@@ -1457,6 +1476,7 @@ function bcTab(k){UI.tab=k;UI.ct="";if(k==="job"){UI.kol="";UI.khach="";}render(
 function bcMenu(){
   var h='<h3>Menu</h3><div class="bc-ds">';
   h+='<button onclick="closeSheet();nutTaiKhoan()">👤 Tài khoản · đổi mật khẩu · đăng xuất</button>';
+  if(CHE_DO_API)h+='<button onclick="closeSheet();daySheet()">🔔 Thông báo trên máy này'+(DAY.sub?' · đang bật':'')+'</button>';
   if(!CHE_DO_THU)h+='<button onclick="closeSheet();anhSheet()">🖼 '+(laQL()?'Ảnh đại diện mọi người':'Đổi ảnh đại diện')+'</button>';
   if(laQL()){
     h+='<button onclick="closeSheet();nhacSheet()">💬 Chép tin tóm tắt sáng gửi nhóm Zalo</button>';
@@ -1844,7 +1864,7 @@ else apiGet().then(function(s){ if(s)applyState(s); else {loaded=true;render();}
   if(!GS&&!API&&!CHE_DO_THU) app.innerHTML='<div class="empty">App chưa nối với máy chủ.<br>Mở app bằng link Ứng dụng web của Google Apps Script, hoặc dán link đó vào dòng <b>var API=""</b> trong file.</div>';
   else if(!CHE_DO_THU&&!(DB.people&&DB.people.length)) app.innerHTML='<div class="empty">Chưa tải được dữ liệu. Kiểm tra mạng rồi mở lại app.</div>'; });
 if(!CHE_DO_THU){setInterval(pull,8000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull();});}
-if("serviceWorker" in navigator && !GS && !CHE_DO_THU){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").then(function(reg){ fbReg=reg; setupPush(); }).catch(function(){}); }); }
+if(CHE_DO_API){ window.addEventListener("load",dayKhoiDong); }
 
 /* Nút back của điện thoại: đóng bảng / quay lại chọn người, không thoát app ngay */
 function histPush(){ try{ history.pushState({a:1},""); }catch(e){} }
