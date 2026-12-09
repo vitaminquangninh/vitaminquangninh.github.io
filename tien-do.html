@@ -1,15 +1,26 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tiến độ job Vitamin Quảng Ninh</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#C2410C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tiến độ QN">
 <link rel="icon" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta http-equiv="refresh" content="0;url=https://script.google.com/macros/s/AKfycbyixrNl94MtdYDqvviBIHBUvb-B5qOODGo4HC75Z9oUWl4hxCG7mg23oU7wUiuNcMIm/exec">
-<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#1F1A17;display:grid;place-items:center;min-height:100vh;text-align:center}
-.top{position:fixed;top:0;left:0;right:0;background:#C2410C;color:#FFF3EA;padding:14px;font-weight:700}a{color:#C2410C;font-weight:700}</style>
+<style>
+html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+#cho{position:fixed;inset:0;display:grid;place-items:center;font-family:system-ui,-apple-system,sans-serif;color:#6B5E55;text-align:center}
+#cho a{color:#C2410C;font-weight:700}
+</style>
 </head><body>
-<div class="top">Tiến độ job Vitamin Quảng Ninh</div>
-<p>Đang mở app…<br><a href="https://script.google.com/macros/s/AKfycbyixrNl94MtdYDqvviBIHBUvb-B5qOODGo4HC75Z9oUWl4hxCG7mg23oU7wUiuNcMIm/exec">Bấm vào đây nếu chưa tự mở</a></p>
-<script>location.replace("https://script.google.com/macros/s/AKfycbyixrNl94MtdYDqvviBIHBUvb-B5qOODGo4HC75Z9oUWl4hxCG7mg23oU7wUiuNcMIm/exec");</script>
+<div id="cho"><p>Đang mở app…<br><small><a id="mo" href="#">Mở trực tiếp nếu chờ lâu</a></small></p></div>
+<iframe id="app" title="Tiến độ job Vitamin Quảng Ninh" allow="clipboard-write"></iframe>
+<script>
+var APP="https://script.google.com/macros/s/AKfycbyixrNl94MtdYDqvviBIHBUvb-B5qOODGo4HC75Z9oUWl4hxCG7mg23oU7wUiuNcMIm/exec";
+document.getElementById("mo").href=APP;
+var f=document.getElementById("app");
+f.onload=function(){document.getElementById("cho").style.display="none";};
+f.src=APP;
+</script>
 </body></html>
