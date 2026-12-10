@@ -575,7 +575,7 @@ function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&
 function pull(){ if(!CHE_DO_THU&&(!TOKEN||canDoiMk))return; if(opHang.length||dangOp)return; if(pinState)return; if(document.getElementById("ov"))return; if(hang.length||dangGhi)return; if(document.hidden)return; apiGet().then(function(s){if(s)applyState(s);}).catch(function(){}); }
 /* ---------- Thông báo ---------- */
 var notifBaseline=null;
-var APP_VER="QN-15";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
+var APP_VER="QN-16";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
 /* ---------- QN-11: THÔNG BÁO ĐẨY (báo cả khi app đóng hẳn) ----------
    sw.js trên github.io nhận tín hiệu từ máy chủ (không kèm nội dung), tự hỏi máy chủ nội dung rồi hiện thông báo.
    Chỉ hỏi quyền khi người dùng bấm nút (iPhone bắt buộc như vậy). iPhone: phải mở app từ icon ngoài màn hình chính. */
@@ -1594,7 +1594,7 @@ function doiTenKhach(k){
   UI.khach=k2;UI.khachTen=moi;render();
 }
 /* ---------- tab KOL ---------- */
-/* ---------- Xếp hạng kênh theo tháng (chỉ Giám đốc). Số liệu Claude đếm trên trang TikTok từng kênh rồi nạp vào máy chủ. ---------- */
+/* ---------- Xếp hạng kênh theo tháng (Giám đốc + Acc). Số liệu Claude đếm trên trang TikTok từng kênh rồi nạp vào máy chủ. ---------- */
 var XH=null;
 function thangNay(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2);}
 function tenThang(k){var a=k.split("-");return "Tháng "+parseInt(a[1],10)+"/"+a[0];}
@@ -1602,7 +1602,7 @@ function luiThang(k,n){var a=k.split("-"),d=new Date(+a[0],+a[1]-1+n,1);return d
 function soGon(n){n=+n||0;return n>=1e6?(Math.round(n/1e5)/10+"").replace(".",",")+"M":n>=1e4?(Math.round(n/100)/10+"").replace(".",",")+"K":chamSo(n);}
 function videoJobThang(cid,k){var n=0;DB.jobs.forEach(function(j){j.tasks.forEach(function(t){var l=t.chan===cid&&t.luc&&t.luc[B.DANG];if(l){var d=new Date(l);if(d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)===k)n++;}});});return n;}
 function bcXepHang(){
-  if(!laGD())return "";
+  if(!laQL())return "";
   var co=XH?Object.keys(XH).sort():[];
   if(!UI.xhT)UI.xhT=XH&&XH[thangNay()]?thangNay():(co.length?co[co.length-1]:thangNay());
   if(!UI.xhSx)UI.xhSx="x";
