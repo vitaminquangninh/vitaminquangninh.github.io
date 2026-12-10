@@ -573,7 +573,7 @@ function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&
 function pull(){ if(!CHE_DO_THU&&(!TOKEN||canDoiMk))return; if(opHang.length||dangOp)return; if(pinState)return; if(document.getElementById("ov"))return; if(hang.length||dangGhi)return; if(document.hidden)return; apiGet().then(function(s){if(s)applyState(s);}).catch(function(){}); }
 /* ---------- Thông báo ---------- */
 var notifBaseline=null;
-var APP_VER="QN-11";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
+var APP_VER="QN-12";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
 /* ---------- QN-11: THÔNG BÁO ĐẨY (báo cả khi app đóng hẳn) ----------
    sw.js trên github.io nhận tín hiệu từ máy chủ (không kèm nội dung), tự hỏi máy chủ nội dung rồi hiện thông báo.
    Chỉ hỏi quyền khi người dùng bấm nút (iPhone bắt buộc như vậy). iPhone: phải mở app từ icon ngoài màn hình chính. */
@@ -1545,7 +1545,7 @@ function bcChiTiet(){
   var p=UI.ct.split("|"),job=getJob(p[0]);
   if(!job){UI.ct="";return null;}
   var h='<div class="bc-hd ct"><button class="bc-lui" onclick="veJob()">‹ Danh sách</button><button class="bc-menu" onclick="bcMenu()" aria-label="Menu">⋯</button></div>';
-  if(laQL())return h+dpCard(job);
+  if(laQL())return h+dpCard(job)+(laGD()?'<button class="btn ghost" style="margin-top:4px;color:var(--do)" onclick="delJob(\''+job.id+'\')">🗑 Xoá job này</button>':'');
   var t=taskOf(job,p[1]);if(!t){UI.ct="";return null;}
   return h+'<div class="card"><div class="ch" style="margin-bottom:2px">'+esc(chanName(t.chan))+'</div>'+jobRow(job,t)+'</div>';
 }
@@ -1705,7 +1705,7 @@ function jobForm(job,chot){
   h+='<div style="margin-top:18px">';
   if(isNew||conMoi)h+='<button class="btn" onclick="saveJob(\''+(job?job.id:"")+'\',1)">✓ '+(isNew?"Tạo job & chốt brief":"Lưu & chốt brief")+'</button>';
   h+='<button class="btn'+((isNew||conMoi)?' ghost':'')+'" style="margin-top:8px" onclick="saveJob(\''+(job?job.id:"")+'\')">'+(isNew?"Tạo job (chốt brief sau)":"Lưu")+'</button>';
-  if(job)h+='<button class="btn ghost" style="margin-top:8px" onclick="delJob(\''+job.id+'\')">Xóa job này</button>';
+  if(job&&laGD())h+='<button class="btn ghost" style="margin-top:8px;color:var(--do)" onclick="delJob(\''+job.id+'\')">🗑 Xoá job này</button>';
   h+='<button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Đóng</button></div>';
   openSheet(h);xemLech();
 }
@@ -1746,7 +1746,11 @@ function saveJob(id,chot){
   });
   closeSheet();render();
 }
-function delJob(id){if(confirm("Xóa job này?")){commit(function(){DB.jobs=DB.jobs.filter(function(x){return x.id!==id;});});closeSheet();render();}}
+function delJob(id){if(!laGD())return;var j=getJob(id);if(!j)return;
+  var tien=soTien(j.tien),dang=j.tasks.some(function(t){return t.stage<DONE;});
+  if(!confirm("Xoá hẳn job \""+(j.khach||"")+"\"?\n\n"+(dang?"Job đang triển khai: KOL, Editor sẽ không còn thấy việc này.\n":"")+(tien?"Số tiền "+tien.toLocaleString("vi-VN")+"đ của job cũng mất khỏi tab Tiền.\n":"")+"\nKhông hoàn tác được trong app (chỉ lấy lại từ bản sao lưu đêm trên Drive)."))return;
+  commit(function(){DB.jobs=DB.jobs.filter(function(x){return x.id!==id;});});
+  if(document.getElementById("ov"))closeSheet();if(UI.ct&&UI.ct.split("|")[0]===id)UI.ct="";render();}
 
 /* ---------- Quản lý kênh (gán người phụ trách) ---------- */
 function manageChan(){
