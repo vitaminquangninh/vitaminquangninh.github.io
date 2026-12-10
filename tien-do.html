@@ -163,8 +163,10 @@
   .bc-nhan i{font-style:normal;font-weight:700;margin-left:2px}
   .bc-nhan.do{color:var(--do)}
   .bc-nhan.on{background:var(--cam);color:#fff}
-  .bc-dang-loc{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--fg2);margin:-4px 0 12px}
+  .bc-dang-loc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--fg2);margin:-4px 0 12px}
   .bc-dang-loc button{margin-left:auto;border:0;background:var(--nen-xam);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;color:var(--fg)}
+  .bc-dang-loc button+button{margin-left:0}
+  .bc-dang-loc button{white-space:nowrap}
   .bc-the{background:var(--nen-the);border:1px solid var(--vien);border-radius:16px;padding:14px;margin-bottom:12px;cursor:pointer}
   .bc-the:active{background:var(--nen-xam)}
   .bc-the.tre{background:var(--do-nen);border-color:var(--do-vien)}
@@ -573,7 +575,7 @@ function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&
 function pull(){ if(!CHE_DO_THU&&(!TOKEN||canDoiMk))return; if(opHang.length||dangOp)return; if(pinState)return; if(document.getElementById("ov"))return; if(hang.length||dangGhi)return; if(document.hidden)return; apiGet().then(function(s){if(s)applyState(s);}).catch(function(){}); }
 /* ---------- Thông báo ---------- */
 var notifBaseline=null;
-var APP_VER="QN-12";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
+var APP_VER="QN-13";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
 /* ---------- QN-11: THÔNG BÁO ĐẨY (báo cả khi app đóng hẳn) ----------
    sw.js trên github.io nhận tín hiệu từ máy chủ (không kèm nội dung), tự hỏi máy chủ nội dung rồi hiện thông báo.
    Chỉ hỏi quyền khi người dùng bấm nút (iPhone bắt buộc như vậy). iPhone: phải mở app từ icon ngoài màn hình chính. */
@@ -1530,8 +1532,8 @@ function bcJob(){
   h+='<div class="bc-loc">'+loc.map(function(x){return '<button class="bc-nhan'+(UI.loc===x.k?' on':'')+(x.cls&&x.n?' '+x.cls:'')+'" onclick="bcLoc(\''+x.k+'\')">'+x.t+(x.n?' <i>'+x.n+'</i>':'')+'</button>';}).join("")+'</div>';
   var ds=r[UI.loc]||[];
   if(UI.kol){ds=(UI.loc==="xong"?r.xong:r.chay.concat(r.xong)).filter(function(m){return m.ts.some(function(t){return t.chan===UI.kol;});});}
-  if(UI.khach){ds=r.chay.concat(r.xong).filter(function(m){return String(m.job.khach||"").trim()===UI.khach;});}
-  if(UI.kol||UI.khach)h+='<div class="bc-dang-loc">'+(UI.kol?'KOL '+esc(chanName(UI.kol)):'Khách '+esc(UI.khach))+' · '+ds.length+' job <button onclick="UI.kol=\'\';UI.khach=\'\';render()">✕ Bỏ lọc</button></div>';
+  if(UI.khach){ds=r.chay.concat(r.xong).filter(function(m){return (maKhach(m.job.khach)||"_")===UI.khach&&(laGD()||m.job.accId===me.id);});}
+  if(UI.kol||UI.khach)h+='<div class="bc-dang-loc">'+(UI.kol?'KOL '+esc(chanName(UI.kol)):'Khách '+esc(UI.khachTen||""))+' · '+ds.length+' job '+(UI.khach&&laGD()&&UI.khach!=="_"?'<button onclick="doiTenKhach(UI.khach)">✎ Đổi tên / gộp</button> ':'')+'<button onclick="UI.kol=\'\';UI.khach=\'\';render()">✕ Bỏ lọc</button></div>';
   if(UI.loc==="hn"&&!UI.kol&&!UI.khach)h+=khungBlock();
   if(!ds.length){
     var msg=UI.loc==="hn"?"Không có việc nào chờ bạn hôm nay":UI.loc==="tre"?"Không có job nào trễ 🎉":UI.loc==="xong"?"Chưa có job nào xong":"Chưa có job nào đang chạy";
@@ -1550,13 +1552,46 @@ function bcChiTiet(){
   return h+'<div class="card"><div class="ch" style="margin-bottom:2px">'+esc(chanName(t.chan))+'</div>'+jobRow(job,t)+'</div>';
 }
 /* ---------- tab Khách ---------- */
+/* Khách: gộp theo tên bỏ dấu / hoa thường / khoảng trắng. Giám đốc thấy hết + số job, tổng tiền; Acc chỉ thấy khách trong job mình phụ trách. */
+function maKhach(t){return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đĐ]/g,"d").toLowerCase().replace(/[^a-z0-9]/g,"");}
+function jobKhachToi(){return laGD()?DB.jobs:DB.jobs.filter(function(j){return me&&j.accId===me.id;});}
+function dsKhach(js){
+  var g={};js.forEach(function(j){var k=maKhach(j.khach)||"_";(g[k]=g[k]||[]).push(j);});
+  return Object.keys(g).map(function(k){var a=g[k].slice().sort(function(x,y){return (y.tao||0)-(x.tao||0);});
+    return {k:k,ten:k==="_"?"(chưa đặt tên)":tenHay(a),n:a.length,tien:a.reduce(function(s,j){return s+soTien(j.tien);},0),
+      chay:a.filter(jobActive).length,tre:a.filter(function(j){return jobActive(j)&&jobTre(j);}).length,moi:a[0].tao||0};});
+}
+/* tên hiển thị: cách viết dùng nhiều nhất, hoà thì bản có dấu, rồi bản mới nhất (a đã xếp mới nhất trước) */
+function tenHay(a){var c={},tot="",d=-1;a.forEach(function(j){var t=String(j.khach||"").trim().replace(/\s+/g," ");if(t)c[t]=(c[t]||0)+1;});
+  Object.keys(c).forEach(function(t){var dau=t.normalize("NFD").length-t.length+(t!==t.toLowerCase()?1:0),diem=c[t]*1000+dau;if(diem>d){d=diem;tot=t;}});return tot;}
+function chuanTenKhach(t){var k=maKhach(t);if(!k)return t;var a=DB.jobs.filter(function(j){return maKhach(j.khach)===k;}).sort(function(x,y){return (y.tao||0)-(x.tao||0);});return a.length?tenHay(a):t;}
+function tienGon(n){return n>=1e9?(Math.round(n/1e8)/10+"").replace(".",",")+" tỷ":n>=1e6?(Math.round(n/1e5)/10+"").replace(".",",")+"tr":fmtTien0(n);}
+function moKhach(k){var x=dsKhach(jobKhachToi()).filter(function(y){return y.k===k;})[0];UI.tab="job";UI.khach=k;UI.khachTen=x?x.ten:"";UI.kol="";render();window.scrollTo(0,0);}
 function bcKhach(){
-  var g={};DB.jobs.forEach(function(j){var k=String(j.khach||"").trim()||"(chưa đặt tên)";(g[k]=g[k]||[]).push(j);});
-  var ds=Object.keys(g).map(function(k){var js=g[k];return {ten:k,n:js.length,chay:js.filter(jobActive).length,tre:js.filter(function(j){return jobActive(j)&&jobTre(j);}).length,moi:Math.max.apply(null,js.map(function(j){return j.tao||0;}))};});
-  ds.sort(function(a,b){return (b.chay-a.chay)||(b.moi-a.moi);});
-  var h='<div class="bc-hd"><div><div class="bc-chao">Khách · quán</div><div class="bc-sub">'+ds.length+' khách từ các job đã tạo</div></div><button class="bc-menu" onclick="bcMenu()">⋯</button></div>';
-  if(!ds.length)return h+'<div class="bc-trong"><div class="bc-trong-i">🏪</div><div>Chưa có khách nào. Tạo job đầu tiên để có khách.</div><button class="btn sm" style="margin-top:14px" onclick="newJob()">+ Tạo job</button></div>';
-  return h+'<div class="bc-nhom">'+ds.map(function(x){return '<button class="bc-dong" onclick="UI.tab=\'job\';UI.khach=\''+esc(x.ten).replace(/'/g,"\\'")+'\';UI.kol=\'\';render()"><span class="bc-dong-t"><b>'+esc(x.ten)+'</b><small>'+x.n+' job'+(x.chay?' · '+x.chay+' đang chạy':'')+'</small></span>'+(x.tre?'<span class="bc-han tre">⚠ '+x.tre+' trễ</span>':'')+'<span class="bc-mui">›</span></button>';}).join("")+'</div>';
+  var gd=laGD(),ds=dsKhach(jobKhachToi());
+  if(!UI.khSx)UI.khSx="n";
+  if(gd)ds.sort(UI.khSx==="tien"?function(a,b){return (b.tien-a.tien)||(b.n-a.n);}:function(a,b){return (b.n-a.n)||(b.tien-a.tien);});
+  else ds.sort(function(a,b){return (b.chay-a.chay)||(b.moi-a.moi);});
+  var h='<div class="bc-hd"><div><div class="bc-chao">'+(gd?'Khách hàng':'Khách của bạn')+'</div><div class="bc-sub">'+(gd?ds.length+' khách · chỉ Giám đốc xem được danh sách này':ds.length+' khách trong các job bạn phụ trách')+'</div></div><button class="bc-menu" onclick="bcMenu()">⋯</button></div>';
+  if(!ds.length)return h+'<div class="bc-trong"><div class="bc-trong-i">🏪</div><div>'+(gd?'Chưa có khách nào.':'Bạn chưa phụ trách job nào.')+'</div><button class="btn sm" style="margin-top:14px" onclick="newJob()">+ Tạo job</button></div>';
+  if(gd){
+    var quen=ds.filter(function(x){return x.n>=2;}).length,tong=ds.reduce(function(s,x){return s+x.tien;},0);
+    h+='<div class="bc-so"><div><span>Khách</span><b>'+ds.length+'</b></div><div><span>Đặt từ 2 lần</span><b class="cam">'+quen+' <small style="font-size:11px;color:var(--fg2)">('+Math.round(quen/ds.length*100)+'%)</small></b></div><div><span>Tổng tiền</span><b>'+tienGon(tong)+'</b></div></div>';
+    h+='<div class="bc-loc"><button class="bc-nhan'+(UI.khSx==="n"?' on':'')+'" onclick="UI.khSx=\'n\';render()">Đặt nhiều nhất</button><button class="bc-nhan'+(UI.khSx==="tien"?' on':'')+'" onclick="UI.khSx=\'tien\';render()">Chi nhiều nhất</button></div>';
+  }
+  return h+'<div class="bc-nhom">'+ds.map(function(x,i){
+    var nho=gd?x.n+' job · '+fmtTien0(x.tien)+(x.chay?' · '+x.chay+' đang chạy':''):x.n+' job'+(x.chay?' · '+x.chay+' đang chạy':'');
+    var nhan=gd&&x.n>=2?'<span class="bc-han" style="background:var(--nen-xam);color:var(--cam-dam)">Khách quen</span>':'';
+    return '<button class="bc-dong" onclick="moKhach(\''+x.k+'\')">'+(gd?'<span style="width:22px;text-align:right;color:var(--fg2);font-weight:700;font-size:13px">'+(i+1)+'</span>':'')+'<span class="bc-dong-t"><b>'+esc(x.ten)+'</b><small>'+nho+'</small></span>'+nhan+(x.tre?'<span class="bc-han tre">⚠ '+x.tre+' trễ</span>':'')+'<span class="bc-mui">›</span></button>';}).join("")+'</div>';
+}
+function doiTenKhach(k){
+  if(!laGD())return;var x=dsKhach(DB.jobs).filter(function(y){return y.k===k;})[0];if(!x)return;
+  var moi=prompt("Đổi tên khách \""+x.ten+"\" ("+x.n+" job).\nGõ đúng tên một khách khác để GỘP 2 khách làm một.",x.ten);
+  if(moi==null)return;moi=moi.trim();if(!moi||moi===x.ten)return;
+  var k2=maKhach(moi),dich=k2!==k?dsKhach(DB.jobs).filter(function(y){return y.k===k2;})[0]:null;
+  if(dich){moi=dich.ten;if(!confirm("Gộp \""+x.ten+"\" ("+x.n+" job) vào \""+dich.ten+"\" ("+dich.n+" job)?"))return;}
+  commit(function(){DB.jobs.forEach(function(j){if(maKhach(j.khach)===k)j.khach=moi;});});
+  UI.khach=k2;UI.khachTen=moi;render();
 }
 /* ---------- tab KOL ---------- */
 function bcKol(){
@@ -1683,7 +1718,7 @@ function jobForm(job,chot){
   var curGoi=job?job.goiId:LE_ID;   /* mặc định booking lẻ: app tự cộng giá bán và soát lệch giá */
   var selIds=job?job.tasks.map(function(t){return t.chan;}):(pkg(curGoi)?pkg(curGoi).chans.slice():[]);
   var h='<h3>'+(isNew?"Tạo job mới":"Sửa job")+'</h3>';
-  h+='<label class="f">Khách / Quán</label><input class="inp" id="f_khach" value="'+(job?esc(job.khach):"")+'" placeholder="VD: Lẩu ếch Em Phương">';
+  h+='<label class="f">Khách / Quán</label><input class="inp" id="f_khach" list="f_khach_ds" autocomplete="off" value="'+(job?esc(job.khach):"")+'" placeholder="VD: Lẩu ếch Em Phương"><datalist id="f_khach_ds">'+dsKhach(jobKhachToi()).filter(function(x){return x.k!=="_";}).sort(function(a,b){return b.moi-a.moi;}).map(function(x){return '<option value="'+esc(x.ten)+'">';}).join("")+'</datalist>';
   var accs=DB.people.filter(function(p){return p.vaitro==="oc";}),accId=job?(job.accId||""):(me&&me.vaitro==="oc"?me.id:"");
   h+='<label class="f">Acc phụ trách job <span class="muted" style="font-weight:600">— người lo brief, lịch, gửi demo, nhắc khách, thu tiền</span></label><select class="inp" id="f_acc"><option value="">— Chọn Acc —</option>'+accs.map(function(p){return '<option value="'+p.id+'"'+(p.id===accId?' selected':'')+'>'+esc(p.ten)+' · '+esc(roleLabel(p))+'</option>';}).join("")+'</select>';
   h+='<label class="f">Gói</label><select class="inp" id="f_goi" onchange="onGoiChange()">'+DB.packages.map(function(g){return '<option value="'+g.id+'" '+(g.id===curGoi?"selected":"")+'>'+esc(g.ten)+(g.chans.length?' ('+g.chans.length+' KOL)':' · từ '+fmtTien0(g.tien))+'</option>';}).join("")+'<option value="'+LE_ID+'" '+(curGoi===LE_ID?"selected":"")+'>Booking lẻ (chọn từng kênh)</option></select>';
@@ -1716,7 +1751,7 @@ function onGoiChange(){
 function saveJob(id,chot){
   var gv=function(i){return document.getElementById(i).value.trim();};
   var bf={diaChi:gv("f_dc"),lienHe:gv("f_lh"),canQuay:gv("f_cq"),yKhach:gv("f_yk"),soSua:gv("f_ss")===""?"":(parseInt(gv("f_ss"),10)||0),coc:oTien("f_coc")};
-  var khach=document.getElementById("f_khach").value.trim();
+  var khach=chuanTenKhach(document.getElementById("f_khach").value.trim());   /* gõ lệch dấu / hoa thường thì dùng đúng tên khách cũ */
   var goiId=document.getElementById("f_goi").value;
   var han=document.getElementById("f_han").value;
   var tien=oTien("f_tien")||0,lydo=(document.getElementById("f_lydo")||{value:""}).value.trim();
