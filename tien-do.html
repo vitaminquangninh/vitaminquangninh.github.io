@@ -575,7 +575,7 @@ function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&
 function pull(){ if(!CHE_DO_THU&&(!TOKEN||canDoiMk))return; if(opHang.length||dangOp)return; if(pinState)return; if(document.getElementById("ov"))return; if(hang.length||dangGhi)return; if(document.hidden)return; apiGet().then(function(s){if(s)applyState(s);}).catch(function(){}); }
 /* ---------- Thông báo ---------- */
 var notifBaseline=null;
-var APP_VER="QN-14";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
+var APP_VER="QN-15";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
 /* ---------- QN-11: THÔNG BÁO ĐẨY (báo cả khi app đóng hẳn) ----------
    sw.js trên github.io nhận tín hiệu từ máy chủ (không kèm nội dung), tự hỏi máy chủ nội dung rồi hiện thông báo.
    Chỉ hỏi quyền khi người dùng bấm nút (iPhone bắt buộc như vậy). iPhone: phải mở app từ icon ngoài màn hình chính. */
@@ -1620,9 +1620,10 @@ function bcXepHang(){
     return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--vien)"><span style="width:22px;text-align:center;font-size:17px">'+(x.co?huy:'–')+'</span>'+avaHtml(x.c.ten,avaKenh(x.c.ten),34)+
       '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.c.ten)+'</b><b style="font-variant-numeric:tabular-nums;white-space:nowrap">'+(x.co?(UI.xhSx==="v"?x.v+' video':soGon(x.x)+' view'):'<span class="muted" style="font-weight:600">chưa đếm</span>')+'</b></div>'+
       '<div style="height:5px;border-radius:3px;background:var(--nen-xam);margin:5px 0 3px"><div style="height:5px;border-radius:3px;background:var(--cam);width:'+(x.co?Math.max(2,Math.round(gt/top*100)):0)+'%"></div></div>'+
-      '<div class="meta" style="margin:0">'+[x.co?(UI.xhSx==="v"?soGon(x.x)+' view':x.v+' video'):'',x.co&&x.v?'TB '+soGon(Math.round(x.x/x.v))+'/video':'',x.job?x.job+' video job khách':'',x.c.tt?'':'<span style="color:var(--tre)">chưa có link TikTok</span>'].filter(Boolean).join(' · ')+'</div></div></div>';}).join("");
+      '<div class="meta" style="margin:0">'+[x.co?(UI.xhSx==="v"?soGon(x.x)+' view':x.v+' video'):'',x.co&&x.v?'TB '+soGon(Math.round(x.x/x.v))+'/video':'',x.job?x.job+' video job khách':'',ttCua(x.c)?'':'<span style="color:var(--tre)">chưa có link TikTok</span>'].filter(Boolean).join(' · ')+'</div></div></div>';}).join("");
   return h+'</div>';
 }
+function ttCua(c){if(c.tt)return c.tt;var ks=XH?Object.keys(XH).sort().reverse():[];for(var i=0;i<ks.length;i++){var d=XH[ks[i]].k[c.id];if(d&&d.tt)return d.tt;}return "";}
 function setChanTt(cid,v){var m=String(v||"").trim().match(/@?([A-Za-z0-9._]{2,30})\/?(\?.*)?$/),tt=m?m[1]:"";if(v&&!tt){alert("Dán link kênh TikTok, VD: https://www.tiktok.com/@tenkenh");return;}commit(function(){var c=chan(cid);if(c)c.tt=tt;});}
 function bcKol(){
   var h='<div class="bc-hd"><div><div class="bc-chao">KOL</div><div class="bc-sub">'+DB.channels.length+' kênh · bấm để xem job</div></div><button class="bc-menu" onclick="bcMenu()">⋯</button></div>';
@@ -1827,7 +1828,7 @@ function manageChan(){
       '<div class="row" style="gap:8px;margin-top:8px">'+(CHE_DO_THU?'<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Người phụ trách</label><select class="inp" onchange="setChanPt(\''+c.id+'\',this.value)">'+opts(c.pt)+'</select></div>':'')+
       '<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Giá bán 1 video (đ)</label>'+inpTien("cg_"+c.id,c.gia,"khách trả",' onchange="setChanGia(\''+c.id+'\',this.value)"')+'</div>'+
       '<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Trả KOL 1 video (đ)</label>'+inpTien("ct_"+c.id,c.giaTra,"mình trả KOL",' onchange="setChanTra(\''+c.id+'\',this.value)"')+'</div></div>'+
-      '<label class="f" style="margin-top:8px">Link kênh TikTok <span class="muted" style="font-weight:600">— để xếp hạng view hằng tháng</span></label><input class="inp" inputmode="url" value="'+(c.tt?'https://www.tiktok.com/@'+esc(c.tt):'')+'" placeholder="https://www.tiktok.com/@tenkenh" onchange="setChanTt(\''+c.id+'\',this.value)"></div>';
+      '<label class="f" style="margin-top:8px">Link kênh TikTok <span class="muted" style="font-weight:600">— để xếp hạng view hằng tháng</span></label><input class="inp" inputmode="url" value="'+(ttCua(c)?'https://www.tiktok.com/@'+esc(ttCua(c)):'')+'" placeholder="https://www.tiktok.com/@tenkenh" onchange="setChanTt(\''+c.id+'\',this.value)"></div>';
   }).join("");
   h+='<label class="f">Thêm KOL</label><input class="inp" id="nc_ten" placeholder="Tên KOL"><div style="margin-top:12px"><button class="btn" onclick="addChan()">Thêm KOL</button><button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Đóng</button></div>';
   openSheet(h);
