@@ -522,7 +522,7 @@ var savedMe=null; try{savedMe=sessionStorage.getItem("vtm_me");}catch(e){}
 var me=null;
 function apiGet(){
   if(CHE_DO_THU) return Promise.resolve(thuDoc());
-  if(GS) return goi("getState",TOKEN).then(function(r){ if(!r||!r.ok){ if(r&&r.dangNhap&&TOKEN) setTimeout(hetPhien,0); MEREF=null; return null; } MEREF=r.me; canDoiMk=!!r.me.doiMk; if(r.ava)luuAva(r.ava); if(r.state&&!canDoiMk)cacheLuu(r.me,r.state); return r.state||null; });
+  if(GS) return goi("getState",TOKEN).then(function(r){ if(!r||!r.ok){ if(r&&r.dangNhap&&TOKEN) setTimeout(hetPhien,0); MEREF=null; return null; } MEREF=r.me; canDoiMk=!!r.me.doiMk; if(r.ava)luuAva(r.ava);XH=r.xh||null; if(r.state&&!canDoiMk)cacheLuu(r.me,r.state); return r.state||null; });
   if(!API) return Promise.reject(new Error("chua co API"));
   return new Promise(function(resolve,reject){
   var cb="__vtm"+Math.random().toString(36).slice(2,9);
@@ -575,7 +575,7 @@ function applyState(s){ if(s)DB=s; loaded=true; resolveMe(); if(!CHE_DO_THU&&me&
 function pull(){ if(!CHE_DO_THU&&(!TOKEN||canDoiMk))return; if(opHang.length||dangOp)return; if(pinState)return; if(document.getElementById("ov"))return; if(hang.length||dangGhi)return; if(document.hidden)return; apiGet().then(function(s){if(s)applyState(s);}).catch(function(){}); }
 /* ---------- Thông báo ---------- */
 var notifBaseline=null;
-var APP_VER="QN-13";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
+var APP_VER="QN-14";   // tăng cùng CACHE trong sw.js mỗi lần đưa bản mới lên
 /* ---------- QN-11: THÔNG BÁO ĐẨY (báo cả khi app đóng hẳn) ----------
    sw.js trên github.io nhận tín hiệu từ máy chủ (không kèm nội dung), tự hỏi máy chủ nội dung rồi hiện thông báo.
    Chỉ hỏi quyền khi người dùng bấm nút (iPhone bắt buộc như vậy). iPhone: phải mở app từ icon ngoài màn hình chính. */
@@ -1594,9 +1594,40 @@ function doiTenKhach(k){
   UI.khach=k2;UI.khachTen=moi;render();
 }
 /* ---------- tab KOL ---------- */
+/* ---------- Xếp hạng kênh theo tháng (chỉ Giám đốc). Số liệu Claude đếm trên trang TikTok từng kênh rồi nạp vào máy chủ. ---------- */
+var XH=null;
+function thangNay(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2);}
+function tenThang(k){var a=k.split("-");return "Tháng "+parseInt(a[1],10)+"/"+a[0];}
+function luiThang(k,n){var a=k.split("-"),d=new Date(+a[0],+a[1]-1+n,1);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2);}
+function soGon(n){n=+n||0;return n>=1e6?(Math.round(n/1e5)/10+"").replace(".",",")+"M":n>=1e4?(Math.round(n/100)/10+"").replace(".",",")+"K":chamSo(n);}
+function videoJobThang(cid,k){var n=0;DB.jobs.forEach(function(j){j.tasks.forEach(function(t){var l=t.chan===cid&&t.luc&&t.luc[B.DANG];if(l){var d=new Date(l);if(d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)===k)n++;}});});return n;}
+function bcXepHang(){
+  if(!laGD())return "";
+  var co=XH?Object.keys(XH).sort():[];
+  if(!UI.xhT)UI.xhT=XH&&XH[thangNay()]?thangNay():(co.length?co[co.length-1]:thangNay());
+  if(!UI.xhSx)UI.xhSx="x";
+  var t=(XH||{})[UI.xhT],k=UI.xhT;
+  var h='<div class="bc-muc" style="display:flex;align-items:center;gap:8px">🏆 Xếp hạng kênh <span style="margin-left:auto;display:flex;gap:4px;text-transform:none;letter-spacing:0"><button class="bc-nhan" style="padding:4px 10px" onclick="UI.xhT=luiThang(UI.xhT,-1);render()">‹</button><b style="font-size:13px;color:var(--fg);align-self:center">'+tenThang(k)+'</b><button class="bc-nhan" style="padding:4px 10px"'+(k>=thangNay()?' disabled':'')+' onclick="UI.xhT=luiThang(UI.xhT,1);render()">›</button></span></div>';
+  h+='<div class="bc-khoi" style="padding-bottom:10px">';
+  if(!t){h+='<div class="meta" style="padding-bottom:6px">Chưa có số liệu '+tenThang(k).toLowerCase()+'. Claude đếm video và lượt xem trên TikTok của từng kênh rồi cập nhật vào đây (cần điền link TikTok của kênh ở Quản lý KOL).</div></div>';return h;}
+  var ds=DB.channels.map(function(c){var d=t.k[c.id]||null;return {c:c,co:!!d,v:d?d.v:0,x:d?d.x:0,job:videoJobThang(c.id,k)};});
+  ds.sort(UI.xhSx==="v"?function(a,b){return (b.v-a.v)||(b.x-a.x);}:function(a,b){return (b.x-a.x)||(b.v-a.v);});
+  var tongV=ds.reduce(function(s,x){return s+x.v;},0),tongX=ds.reduce(function(s,x){return s+x.x;},0);
+  h+='<div class="bc-loc" style="margin-bottom:6px"><button class="bc-nhan'+(UI.xhSx==="x"?' on':'')+'" onclick="UI.xhSx=\'x\';render()">Tổng view</button><button class="bc-nhan'+(UI.xhSx==="v"?' on':'')+'" onclick="UI.xhSx=\'v\';render()">Số video</button></div>';
+  h+='<div class="meta" style="margin-bottom:6px">'+tongV+' video · '+soGon(tongX)+' view cả tháng · cập nhật '+new Date(t.luc).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})+'</div>';
+  var top=ds[0]&&(UI.xhSx==="v"?ds[0].v:ds[0].x)||1;
+  h+=ds.map(function(x,i){var gt=UI.xhSx==="v"?x.v:x.x,huy=["🥇","🥈","🥉"][i]||'<span style="display:inline-block;width:22px;text-align:center;color:var(--fg2);font-weight:700">'+(i+1)+'</span>';
+    return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--vien)"><span style="width:22px;text-align:center;font-size:17px">'+(x.co?huy:'–')+'</span>'+avaHtml(x.c.ten,avaKenh(x.c.ten),34)+
+      '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.c.ten)+'</b><b style="font-variant-numeric:tabular-nums;white-space:nowrap">'+(x.co?(UI.xhSx==="v"?x.v+' video':soGon(x.x)+' view'):'<span class="muted" style="font-weight:600">chưa đếm</span>')+'</b></div>'+
+      '<div style="height:5px;border-radius:3px;background:var(--nen-xam);margin:5px 0 3px"><div style="height:5px;border-radius:3px;background:var(--cam);width:'+(x.co?Math.max(2,Math.round(gt/top*100)):0)+'%"></div></div>'+
+      '<div class="meta" style="margin:0">'+[x.co?(UI.xhSx==="v"?soGon(x.x)+' view':x.v+' video'):'',x.co&&x.v?'TB '+soGon(Math.round(x.x/x.v))+'/video':'',x.job?x.job+' video job khách':'',x.c.tt?'':'<span style="color:var(--tre)">chưa có link TikTok</span>'].filter(Boolean).join(' · ')+'</div></div></div>';}).join("");
+  return h+'</div>';
+}
+function setChanTt(cid,v){var m=String(v||"").trim().match(/@?([A-Za-z0-9._]{2,30})\/?(\?.*)?$/),tt=m?m[1]:"";if(v&&!tt){alert("Dán link kênh TikTok, VD: https://www.tiktok.com/@tenkenh");return;}commit(function(){var c=chan(cid);if(c)c.tt=tt;});}
 function bcKol(){
   var h='<div class="bc-hd"><div><div class="bc-chao">KOL</div><div class="bc-sub">'+DB.channels.length+' kênh · bấm để xem job</div></div><button class="bc-menu" onclick="bcMenu()">⋯</button></div>';
   h+='<button class="btn ghost sm" style="width:100%;margin-bottom:12px" onclick="manageChan()">Quản lý KOL (thêm, sửa giá, người phụ trách)</button>';
+  h+=bcXepHang();
   var ds=DB.channels.map(function(c){var ts=[];DB.jobs.forEach(function(j){j.tasks.forEach(function(t){if(t.chan===c.id)ts.push({j:j,t:t});});});
     var chay=ts.filter(function(x){return x.t.stage<DONE;});return {c:c,n:ts.length,chay:chay.length,tre:chay.filter(function(x){return hanInfo(hanCua(x.j,x.t),x.t.stage).tre||treBuoc(x.j,x.t);}).length};});
   ds.sort(function(a,b){return (b.chay-a.chay)||String(a.c.ten).localeCompare(String(b.c.ten),"vi");});
@@ -1795,7 +1826,8 @@ function manageChan(){
     return '<div class="card" style="margin-bottom:8px;padding:10px 12px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0">'+esc(c.ten)+'</b><button class="btn ghost sm" onclick="renameChan(\''+c.id+'\')">Đổi tên</button><button class="btn ghost sm" onclick="delChan(\''+c.id+'\')">Xóa</button></div>'+
       '<div class="row" style="gap:8px;margin-top:8px">'+(CHE_DO_THU?'<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Người phụ trách</label><select class="inp" onchange="setChanPt(\''+c.id+'\',this.value)">'+opts(c.pt)+'</select></div>':'')+
       '<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Giá bán 1 video (đ)</label>'+inpTien("cg_"+c.id,c.gia,"khách trả",' onchange="setChanGia(\''+c.id+'\',this.value)"')+'</div>'+
-      '<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Trả KOL 1 video (đ)</label>'+inpTien("ct_"+c.id,c.giaTra,"mình trả KOL",' onchange="setChanTra(\''+c.id+'\',this.value)"')+'</div></div></div>';
+      '<div style="flex:1;min-width:0"><label class="f" style="margin-top:0">Trả KOL 1 video (đ)</label>'+inpTien("ct_"+c.id,c.giaTra,"mình trả KOL",' onchange="setChanTra(\''+c.id+'\',this.value)"')+'</div></div>'+
+      '<label class="f" style="margin-top:8px">Link kênh TikTok <span class="muted" style="font-weight:600">— để xếp hạng view hằng tháng</span></label><input class="inp" inputmode="url" value="'+(c.tt?'https://www.tiktok.com/@'+esc(c.tt):'')+'" placeholder="https://www.tiktok.com/@tenkenh" onchange="setChanTt(\''+c.id+'\',this.value)"></div>';
   }).join("");
   h+='<label class="f">Thêm KOL</label><input class="inp" id="nc_ten" placeholder="Tên KOL"><div style="margin-top:12px"><button class="btn" onclick="addChan()">Thêm KOL</button><button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Đóng</button></div>';
   openSheet(h);
